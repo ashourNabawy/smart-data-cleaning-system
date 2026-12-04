@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Upload data · Smart Data Cleaning{% endblock %}
+
+{% block content %}
+  <section class="hero-panel mb-5">
+    <div class="hero-copy">
+      <span class="eyebrow">CUSTOMER DATA QUALITY</span>
+      <h1>Make every customer record<br class="d-none d-md-block"> ready for action.</h1>
+      <p class="hero-description">
+        Validate, standardize, and review your customer data in one clear workflow.
+        Your original file is never overwritten.
+      </p>
+      <div class="hero-points">
+        <span><span class="check-mark">✓</span> Keep every record</span>
+        <span><span class="check-mark">✓</span> Review before download</span>
+      </div>
+    </div>
+    <div class="hero-decoration" aria-hidden="true">
+      <div class="decor-card decor-card-back"></div>
+      <div class="decor-card decor-card-front">
+        <span class="decor-icon">✓</span>
+        <span class="decor-line decor-line-long"></span>
+        <span class="decor-line"></span>
+        <span class="decor-line decor-line-short"></span>
+        <span class="decor-ready">Data ready</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="row g-4 align-items-start">
+    <div class="col-lg-7">
+      <section class="surface-card upload-card">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">GET STARTED</span>
+            <h2>Upload a customer CSV</h2>
+          </div>
+          <span class="step-number">01</span>
+        </div>
+        <p class="section-description">
+          We’ll check your file, highlight data issues, and prepare a cleaned copy.
+        </p>
+
+        <form action="{{ url_for('web.home') }}" method="post" enctype="multipart/form-data" id="upload-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label class="upload-dropzone" for="customer-file">
+            <span class="upload-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v3A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="dropzone-title" id="file-name">Choose a CSV file or drop it here</span>
+            <span class="dropzone-caption">CSV format · Up to {{ max_upload_mb }} MB</span>
+            <input id="customer-file" class="visually-hidden" type="file" name="file" accept=".csv,text/csv" required>
+          </label>
+          <div class="upload-actions">
+            <span class="required-columns">Required: name, email, phone, city</span>
+            <button type="submit" class="btn btn-primary btn-upload" id="upload-button">
+              <span>Process file</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </form>
+
+        <div class="privacy-note">
+          <span aria-hidden="true">⌑</span>
+          Your uploaded source file is processed in memory and is not retained.
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-5">
+      <section class="surface-card workflow-card">
+        <span class="eyebrow">WHAT HAPPENS NEXT</span>
+        <h2>A careful, transparent workflow</h2>
+        <ol class="workflow-list">
+          <li>
+            <span class="workflow-index">1</span>
+            <span><strong>Validate</strong><small>Check email and Saudi mobile formats.</small></span>
+          </li>
+          <li>
+            <span class="workflow-index">2</span>
+            <span><strong>Standardize</strong><small>Normalize emails, phones, and supported cities.</small></span>
+          </li>
+          <li>
+            <span class="workflow-index">3</span>
+            <span><strong>Review & download</strong><small>See duplicates and issues without deleting records.</small></span>
+          </li>
+        </ol>
+        <div class="required-fields">
+          <span class="required-fields-icon">i</span>
+          <span><strong>Required columns</strong><br>name · email · phone · city</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  {% if recent_results %}
+    <section class="recent-section mt-5">
+      <div class="section-heading mb-3">
+        <div>
+          <span class="eyebrow">YOUR SESSION</span>
+          <h2>Recent processing results</h2>
+        </div>
+        <span class="recent-count">{{ recent_results|length }} recent</span>
+      </div>
+      <div class="surface-card recent-list">
+        {% for result in recent_results %}
+          <a class="recent-row" href="{{ url_for('web.results', processing_id=result.processing_id) }}">
+            <span class="recent-file-icon" aria-hidden="true">CSV</span>
+            <span class="recent-file-info">
+              <strong>{{ result.filename }}</strong>
+              <small>{{ result.created_at }} · {{ result.statistics.final_total_records }} records</small>
+            </span>
+            <span class="recent-arrow" aria-hidden="true">→</span>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

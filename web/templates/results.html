@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Processing results · Smart Data Cleaning{% endblock %}
+
+{% block content %}
+  <div class="results-topline">
+    <a class="back-link" href="{{ url_for('web.home') }}">← Back to dashboard</a>
+    <span class="result-id">PROCESSING ID · {{ result.processing_id[:8] }}</span>
+  </div>
+
+  <section class="results-heading mb-4">
+    <div>
+      <span class="eyebrow">PROCESSING COMPLETE</span>
+      <h1>Your data quality overview</h1>
+      <p class="section-description mb-0">
+        {{ result.filename }} <span class="muted-separator">·</span>
+        {{ result.created_at }} <span class="muted-separator">·</span>
+        No records were deleted.
+      </p>
+    </div>
+    <div class="download-actions">
+      <a class="btn btn-outline-primary" href="{{ url_for('web.download_report', processing_id=result.processing_id) }}">
+        <span aria-hidden="true">↓</span> Download report
+      </a>
+      <a class="btn btn-primary" href="{{ url_for('web.download_cleaned_csv', processing_id=result.processing_id) }}">
+        <span aria-hidden="true">↓</span> Download cleaned CSV
+      </a>
+    </div>
+  </section>
+
+  <section class="stats-grid mb-4" aria-label="Cleaning summary">
+    <article class="stat-card stat-card-primary">
+      <span class="stat-label">Original records</span>
+      <strong class="stat-value">{{ result.statistics.original_total_records }}</strong>
+      <span class="stat-note">Uploaded rows</span>
+    </article>
+    <article class="stat-card stat-card-primary">
+      <span class="stat-label">Final records</span>
+      <strong class="stat-value">{{ result.statistics.final_total_records }}</strong>
+      <span class="stat-note">All records retained</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Duplicates detected</span>
+      <strong class="stat-value">{{ result.statistics.duplicate_count }}</strong>
+      <span class="stat-note">Not deleted</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Missing emails</span>
+      <strong class="stat-value">{{ result.statistics.missing_emails }}</strong>
+      <span class="stat-note">Needs attention</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Invalid emails</span>
+      <strong class="stat-value">{{ result.statistics.invalid_emails }}</strong>
+      <span class="stat-note">Format issues</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Missing phones</span>
+      <strong class="stat-value">{{ result.statistics.missing_phones }}</strong>
+      <span class="stat-note">Needs attention</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Invalid phones</span>
+      <strong class="stat-value">{{ result.statistics.invalid_phones }}</strong>
+      <span class="stat-note">Format or region issues</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Emails normalized</span>
+      <strong class="stat-value">{{ result.statistics.normalized_emails }}</strong>
+      <span class="stat-note">Trimmed or lowercased</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Phones normalized</span>
+      <strong class="stat-value">{{ result.statistics.normalized_phones }}</strong>
+      <span class="stat-note">Valid Saudi mobiles</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Cities standardized</span>
+      <strong class="stat-value">{{ result.statistics.normalized_cities }}</strong>
+      <span class="stat-note">Supported city names</span>
+    </article>
+  </section>
+
+  <section class="surface-card preview-card">
+    <div class="preview-heading">
+      <div>
+        <span class="eyebrow">CLEANED DATA</span>
+        <h2>Record preview</h2>
+      </div>
+      <span class="preview-limit">Showing up to 25 rows</span>
+    </div>
+    {% if result.preview_rows %}
+      <div class="table-responsive">
+        <table class="table preview-table align-middle mb-0">
+          <thead>
+            <tr>
+              {% for column in result.preview_columns %}
+                <th scope="col">{{ column|replace("_", " ")|title }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in result.preview_rows %}
+              <tr>
+                {% for column in result.preview_columns %}
+                  <td>
+                    {% if column.endswith("_validation") %}
+                      <span class="validation-pill validation-{{ row[column]|lower }}">{{ row[column] }}</span>
+                    {% else %}
+                      {{ row[column] }}
+                    {% endif %}
+                  </td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-preview mb-0">This CSV has the required columns but contains no customer records.</p>
+    {% endif %}
+  </section>
+
+  {% if result.statistics.missing_by_column %}
+    <section class="missing-summary mt-4">
+      <span class="eyebrow">MISSING VALUES IN CLEANED DATA</span>
+      <div class="missing-chips">
+        {% for column, count in result.statistics.missing_by_column.items() %}
+          <span class="missing-chip"><strong>{{ column|replace("_", " ")|title }}</strong>{{ count }}</span>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}
