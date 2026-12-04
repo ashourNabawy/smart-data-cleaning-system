@@ -70,12 +70,13 @@ def cleaning_statistics(original, cleaned, duplicate_count):
     }
 
 
-def build_cleaning_report(original, cleaned, duplicate_count):
+def build_cleaning_report(original, cleaned, duplicate_count, source_format="CSV"):
     """Format calculated cleaning statistics as report text."""
     statistics = cleaning_statistics(original, cleaned, duplicate_count)
     lines = [
         "Customer Data Cleaning Report",
         "============================",
+        f"Source file format: {source_format.upper()}",
         f"Original total records: {statistics['original_total_records']}",
         f"Final total records: {statistics['final_total_records']}",
         f"Duplicate records detected: {statistics['duplicate_count']}",
@@ -96,11 +97,22 @@ def build_cleaning_report(original, cleaned, duplicate_count):
     return "\n".join(lines) + "\n"
 
 
-def generate_cleaning_report(original, cleaned, duplicate_count, file_path):
+def generate_cleaning_report(
+    original,
+    cleaned,
+    duplicate_count,
+    file_path,
+    source_format="CSV",
+):
     """Write a calculated UTF-8 cleaning report to a file."""
     path = Path(file_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        build_cleaning_report(original, cleaned, duplicate_count),
+        build_cleaning_report(
+            original,
+            cleaned,
+            duplicate_count,
+            source_format=source_format,
+        ),
         encoding="utf-8",
     )

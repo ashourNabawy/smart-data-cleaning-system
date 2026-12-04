@@ -24,6 +24,11 @@ from .upload import UploadValidationError, validate_csv_upload
 web = Blueprint("web", __name__)
 
 
+@web.route("/google0fec872a664c264d.html", methods=["GET"])
+def google_search_console_verification():
+    return "google-site-verification: google0fec872a664c264d.html"
+
+
 def _owner_id():
     if "owner_id" not in session:
         session.permanent = True
@@ -119,6 +124,24 @@ def download_cleaned_csv(result):
         mimetype="text/csv",
         as_attachment=True,
         download_name=f"cleaned_customers_{result.processing_id}.csv",
+        max_age=0,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
+@web.route("/results/<processing_id>/download/cleaned.xlsx")
+@_require_owned_result
+def download_cleaned_excel(result):
+    response = send_file(
+        BytesIO(result.cleaned_xlsx),
+        mimetype=(
+            "application/vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet"
+        ),
+        as_attachment=True,
+        download_name=f"cleaned_customers_{result.processing_id}.xlsx",
         max_age=0,
     )
     response.headers["Cache-Control"] = "no-store"

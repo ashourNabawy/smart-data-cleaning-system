@@ -1,14 +1,17 @@
-"""Validation for uploaded CSV files."""
+"""Validation for uploaded customer data files."""
 
 import csv
-from io import StringIO
 from dataclasses import dataclass
+from io import BytesIO, StringIO
 from pathlib import Path
 import threading
 import time
+import zipfile
 
 from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
+
+_OLE_COMPOUND_SIGNATURE = bytes.fromhex("D0CF11E0A1B11AE1")
 
 
 class UploadValidationError(ValueError):
@@ -49,7 +52,7 @@ class ValidatedUpload:
 
 
 def validate_csv_upload(upload, max_bytes):
-    """Validate the uploaded name, size, encoding, and basic text content."""
+    """Validate an uploaded CSV/XLSX/XLS file and sanitize its filename."""
     if max_bytes <= 0:
         raise ValueError("The configured upload limit must be positive.")
     if not isinstance(upload, FileStorage) or not upload.filename:
@@ -64,8 +67,9 @@ def validate_csv_upload(upload, max_bytes):
         raise UploadValidationError("The uploaded filename is not allowed.")
 
     filename = secure_filename(original_filename)
-    if not filename or Path(filename).suffix.lower() != ".csv":
-        raise UploadValidationError("Only CSV files are supported.")
+    extension = Path(filename).suffix.lower()
+    if not filename or extension not in {".csv", ".xlsx", ".xls"}:
+        raise UploadValidationError("Only CSV, XLSX, and XLS files are supported.")
 
     content = upload.stream.read(max_bytes + 1)
     if len(content) > max_bytes:
@@ -78,11 +82,24 @@ def validate_csv_upload(upload, max_bytes):
         else:
             limit = f"{max_bytes} bytes"
         raise UploadValidationError(
-            f"The CSV file exceeds the {limit} upload limit."
+            f"The file exceeds the {limit} upload limit."
         )
     if not content.strip():
-        raise UploadValidationError("The uploaded CSV file is empty.")
+        if extension == ".csv":
+            raise UploadValidationError("The uploaded CSV file is empty.")
+        raise UploadValidationError("The uploaded file is empty.")
 
+    if extension == ".csv":
+        _validate_csv_content(content)
+    elif extension == ".xlsx":
+        _validate_xlsx_content(content, max_bytes)
+    elif not content.startswith(_OLE_COMPOUND_SIGNATURE):
+        raise UploadValidationError("The XLS file content is invalid or unsupported.")
+
+    return ValidatedUpload(filename=filename, content=content)
+
+
+def _validate_csv_content(content):
     try:
         decoded_content = content.decode("utf-8-sig")
     except UnicodeDecodeError as error:
@@ -110,4 +127,26 @@ def validate_csv_upload(upload, max_bytes):
     if any(len(row) != len(rows[0]) for row in rows):
         raise UploadValidationError("The uploaded CSV file is malformed.")
 
-    return ValidatedUpload(filename=filename, content=content)
+
+def _validate_xlsx_content(content, max_bytes):
+    try:
+        with zipfile.ZipFile(BytesIO(content)) as archive:
+            names = set(archive.namelist())
+            if (
+                "[Content_Types].xml" not in names
+                or "xl/workbook.xml" not in names
+            ):
+                raise UploadValidationError(
+                    "The XLSX file content is invalid or unsupported."
+                )
+            expanded_limit = min(max_bytes * 10, 100 * 1024 * 1024)
+            if sum(item.file_size for item in archive.infolist()) > expanded_limit:
+                raise UploadValidationError(
+                    "The XLSX file expands beyond the allowed processing limit."
+                )
+            if archive.testzip() is not None:
+                raise UploadValidationError("The XLSX file is corrupt.")
+    except zipfile.BadZipFile as error:
+        raise UploadValidationError(
+            "The XLSX file content is invalid or unsupported."
+        ) from error

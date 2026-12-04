@@ -1,17 +1,19 @@
 # Smart Data Cleaning System
 
 A Flask web application and command-line tool for validating and standardizing
-customer CSV data. It reuses the existing pandas cleaning engine, keeps every
-record, and produces a cleaned CSV with a downloadable quality report.
+customer data in CSV, XLSX, and XLS files. It reuses the existing pandas cleaning
+engine, keeps every record, and produces downloadable cleaned data and a quality
+report.
 
 ## Features
 
-- Upload CSV files with a 10 MB default size limit and required-column checks.
+- Upload CSV, XLSX, and XLS files with a 10 MB default size limit and
+  required-column checks.
 - Detect duplicate email records without deleting them.
 - Validate email addresses and Saudi mobile numbers.
 - Normalize emails, supported city names, and valid Saudi mobile numbers.
 - Review validation statuses, missing-value counts, and a 25-row data preview.
-- Download the cleaned CSV and generated cleaning report.
+- Download the cleaned CSV or XLSX and generated cleaning report.
 - Keep uploaded source data in memory only; processed results are private to the
   uploading browser session and expire after one hour.
 - Run the existing command-line workflow with `python main.py`.
@@ -47,8 +49,9 @@ Python 3.9 or later is recommended.
 python -m pip install -r requirements.txt
 ```
 
-The application uses Flask, pandas, and Waitress. Pytest and pytest-cov are used
-for development and testing.
+The application uses Flask and pandas. Excel input uses openpyxl for XLSX and
+xlrd for XLS. XLSX downloads also use openpyxl. Waitress serves the WSGI app.
+Pytest and pytest-cov are used for development and testing.
 
 ## Run locally
 
@@ -58,10 +61,13 @@ From the project directory, start Flask's development server:
 python -m flask --app wsgi run --debug
 ```
 
-Open `http://127.0.0.1:5000`, choose a `.csv` file, and select **Process file**.
-The CSV must include the columns `name`, `email`, `phone`, and `city`. The
-dashboard reports validation and normalization counts, previews the processed
-records, and provides separate download buttons for the cleaned CSV and report.
+Open `http://127.0.0.1:5000`, choose a `.csv`, `.xlsx`, or `.xls` file, and
+select **Process file**. The first worksheet of Excel workbooks is read. Files
+must include customer name, email, phone, and city columns; common Arabic
+headers such as الاسم, البريد الإلكتروني, رقم الهاتف, and المدينة are mapped
+to the existing customer fields. Excel phone numbers should be stored as text
+to preserve leading zeros. The dashboard reports validation and normalization
+counts, previews processed records, and offers CSV, XLSX, and report downloads.
 
 For the original command-line workflow, run:
 
@@ -71,7 +77,11 @@ python main.py
 
 ## Upload and data handling
 
-- Only `.csv` files encoded as UTF-8 are accepted.
+- `.csv` files must be UTF-8; `.xlsx` and `.xls` must have valid workbook
+  signatures/content and are parsed with their corresponding pandas engines.
+- Only the first worksheet is processed for Excel workbooks.
+- XLSX archives are checked for required workbook components, CRC errors, and
+  expanded size before parsing.
 - The default file limit is 10 MB; set `MAX_UPLOAD_BYTES` to change it.
 - Uploaded source bytes are parsed in memory and are not written to disk.
 - Results are held in bounded in-process memory, scoped to a signed browser

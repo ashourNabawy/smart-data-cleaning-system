@@ -8,7 +8,7 @@ if (fileInput && fileName) {
   fileInput.addEventListener("change", () => {
     fileName.textContent = fileInput.files.length
       ? fileInput.files[0].name
-      : "Choose a CSV file or drop it here";
+      : "Choose a CSV or Excel file";
   });
 }
 

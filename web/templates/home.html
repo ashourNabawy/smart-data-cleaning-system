@@ -34,7 +34,7 @@
         <div class="section-heading">
           <div>
             <span class="eyebrow">GET STARTED</span>
-            <h2>Upload a customer CSV</h2>
+            <h2>Upload a customer CSV or Excel file</h2>
           </div>
           <span class="step-number">01</span>
         </div>
@@ -50,9 +50,9 @@
                 <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v3A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </span>
-            <span class="dropzone-title" id="file-name">Choose a CSV file or drop it here</span>
-            <span class="dropzone-caption">CSV format · Up to {{ max_upload_mb }} MB</span>
-            <input id="customer-file" class="visually-hidden" type="file" name="file" accept=".csv,text/csv" required>
+            <span class="dropzone-title" id="file-name">Choose a CSV or Excel file</span>
+            <span class="dropzone-caption">CSV, XLSX, or XLS · Up to {{ max_upload_mb }} MB</span>
+            <input id="customer-file" class="visually-hidden" type="file" name="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" required>
           </label>
           <div class="upload-actions">
             <span class="required-columns">Required: name, email, phone, city</span>

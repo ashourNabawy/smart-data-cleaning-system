@@ -1,7 +1,9 @@
 from io import BytesIO
+from pathlib import Path
 import re
 
 import pytest
+from openpyxl import Workbook, load_workbook
 
 from web import create_app
 
@@ -11,6 +13,18 @@ VALID_CSV = (
     b"Ali,Ali@Example.com,0501234567,jeddah\n"
     b"Ali,ali@example.com,12345,Riyadh\n"
 )
+XLS_FIXTURE = Path(__file__).parent / "fixtures" / "test_customers.xls"
+
+
+def _xlsx_content(headers, rows):
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(headers)
+    for row in rows:
+        sheet.append(row)
+    output = BytesIO()
+    workbook.save(output)
+    return output.getvalue()
 
 
 @pytest.fixture
@@ -59,6 +73,15 @@ def test_home_page_displays_upload_dashboard(client):
     assert b"name, email, phone, city" in response.data
 
 
+def test_google_search_console_verification_route(client):
+    response = client.get("/google0fec872a664c264d.html")
+
+    assert response.status_code == 200
+    assert response.get_data(as_text=True) == (
+        "google-site-verification: google0fec872a664c264d.html"
+    )
+
+
 def test_valid_upload_processes_data_and_shows_results(client):
     response = _upload(client, filename="../../customers.csv")
 
@@ -89,7 +112,55 @@ def test_invalid_extension_is_rejected(client):
     response = _upload(client, filename="customers.txt")
 
     assert response.status_code == 200
-    assert b"Only CSV files are supported." in response.data
+    assert b"Only CSV, XLSX, and XLS files are supported." in response.data
+
+
+def test_xlsx_upload_with_arabic_headers_keeps_rows_and_downloads_excel(client):
+    content = _xlsx_content(
+        ["الاسم", "البريد الإلكتروني", "رقم الهاتف", "المدينة"],
+        [
+            ["علي", "ali@example.com", "0501234567", "Riyadh"],
+            ["سارة", None, "0551234567", "Jeddah"],
+        ],
+    )
+    page = _upload(client, content=content, filename="customers.xlsx")
+
+    assert page.status_code == 200
+    assert b"Original records" in page.data
+    assert b"2" in page.data
+    assert b"XLSX" in page.data
+    match = re.search(rb'href="([^"]*/download/cleaned\.xlsx)"', page.data)
+    assert match is not None
+
+    download = client.get(match.group(1).decode("ascii"))
+    assert download.status_code == 200
+    workbook = load_workbook(BytesIO(download.data), data_only=True)
+    sheet = workbook.active
+    assert sheet.max_row == 3
+    assert sheet["A2"].value == "علي"
+    assert sheet["B3"].value is None
+
+    report_match = re.search(
+        rb'href="([^"]*/download/report\.txt)"',
+        page.data,
+    )
+    assert report_match is not None
+    report = client.get(report_match.group(1).decode("ascii"))
+    assert b"Source file format: XLSX" in report.data
+    assert b"Original total records: 2" in report.data
+
+
+def test_xls_upload_uses_existing_cleaning_pipeline(client):
+    page = _upload(
+        client,
+        content=XLS_FIXTURE.read_bytes(),
+        filename="customers.xls",
+    )
+
+    assert page.status_code == 200
+    assert b"XLS" in page.data
+    assert b"Original records" in page.data
+    assert b"2" in page.data
 
 
 def test_csv_extension_with_binary_content_is_rejected(client):
@@ -101,6 +172,59 @@ def test_csv_extension_with_binary_content_is_rejected(client):
 
     assert response.status_code == 200
     assert b"UTF-8" in response.data
+
+
+def test_corrupt_xlsx_file_is_rejected(client):
+    response = _upload(
+        client,
+        content=b"not a workbook",
+        filename="customers.xlsx",
+    )
+
+    assert response.status_code == 200
+    assert b"invalid or unsupported" in response.data
+
+
+def test_empty_xlsx_workbook_is_rejected(client):
+    content = _xlsx_content([], [])
+
+    response = _upload(
+        client,
+        content=content,
+        filename="empty.xlsx",
+    )
+
+    assert response.status_code == 200
+    assert b"uploaded file is empty" in response.data
+
+
+def test_corrupt_xls_file_is_rejected(client):
+    response = _upload(
+        client,
+        content=bytes.fromhex("D0CF11E0A1B11AE1") + b"corrupt",
+        filename="corrupt.xls",
+    )
+
+    assert response.status_code == 200
+    assert b"corrupt" in response.data.lower()
+
+
+def test_xlsx_upload_size_limit_is_enforced():
+    app = create_app({
+        "TESTING": True,
+        "SECRET_KEY": "test-secret-key",
+        "MAX_UPLOAD_BYTES": 32,
+    })
+    client = app.test_client()
+
+    response = _upload(
+        client,
+        content=b"A" * 100,
+        filename="oversized.xlsx",
+    )
+
+    assert response.status_code == 200
+    assert b"exceeds" in response.data
 
 
 def test_unsafe_filename_is_sanitized(client):

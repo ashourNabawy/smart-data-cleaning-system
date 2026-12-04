@@ -13,7 +13,7 @@
       <span class="eyebrow">PROCESSING COMPLETE</span>
       <h1>Your data quality overview</h1>
       <p class="section-description mb-0">
-        {{ result.filename }} <span class="muted-separator">·</span>
+        {{ result.filename }} ({{ result.source_format }}) <span class="muted-separator">·</span>
         {{ result.created_at }} <span class="muted-separator">·</span>
         No records were deleted.
       </p>
@@ -24,6 +24,9 @@
       </a>
       <a class="btn btn-primary" href="{{ url_for('web.download_cleaned_csv', processing_id=result.processing_id) }}">
         <span aria-hidden="true">↓</span> Download cleaned CSV
+      </a>
+      <a class="btn btn-outline-primary" href="{{ url_for('web.download_cleaned_excel', processing_id=result.processing_id) }}">
+        <span aria-hidden="true">↓</span> Download cleaned Excel
       </a>
     </div>
   </section>
@@ -117,7 +120,7 @@
         </table>
       </div>
     {% else %}
-      <p class="empty-preview mb-0">This CSV has the required columns but contains no customer records.</p>
+        <p class="empty-preview mb-0">This file has the required columns but contains no customer records.</p>
     {% endif %}
   </section>
 
