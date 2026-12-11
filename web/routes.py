@@ -4,9 +4,11 @@ from functools import wraps
 import hmac
 import secrets
 from io import BytesIO
+from xml.etree import ElementTree
 
 from flask import (
     Blueprint,
+    Response,
     abort,
     current_app,
     flash,
@@ -22,6 +24,40 @@ from .processing import process_upload
 from .upload import UploadValidationError, validate_csv_upload
 
 web = Blueprint("web", __name__)
+
+
+def _public_site_url():
+    return (
+        current_app.config["SITE_URL"] or request.url_root.rstrip("/")
+    ).rstrip("/")
+
+
+@web.route("/robots.txt", methods=["GET"])
+def robots_txt():
+    content = "\n".join([
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /results/",
+        f"Sitemap: {_public_site_url()}/sitemap.xml",
+        "",
+    ])
+    return Response(content, mimetype="text/plain")
+
+
+@web.route("/sitemap.xml", methods=["GET"])
+def sitemap_xml():
+    namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
+    ElementTree.register_namespace("", namespace)
+    urlset = ElementTree.Element(f"{{{namespace}}}urlset")
+    url = ElementTree.SubElement(urlset, f"{{{namespace}}}url")
+    location = ElementTree.SubElement(url, f"{{{namespace}}}loc")
+    location.text = f"{_public_site_url()}/"
+    xml_content = ElementTree.tostring(
+        urlset,
+        encoding="utf-8",
+        xml_declaration=True,
+    )
+    return Response(xml_content, mimetype="application/xml")
 
 
 @web.route("/google0fec872a664c264d.html", methods=["GET"])

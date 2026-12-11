@@ -140,6 +140,17 @@ platform that supports Procfiles:
   added. They are process-local and are not retained across restarts.
 - The application should run behind HTTPS at the hosting/reverse-proxy layer.
 
+## Search engine indexing
+
+- `/robots.txt` allows public pages and excludes private `/results/` pages.
+- `/sitemap.xml` lists only the public homepage.
+- The homepage includes an English description and Open Graph metadata.
+- Result pages, downloads, the verification endpoint, and error responses are
+  marked `noindex`; customer-specific session homepages are also excluded.
+- Set `SITE_URL` to the canonical public origin (for example,
+  `https://www.example.com`) in production so sitemap and canonical URLs use
+  the trusted domain. Without it, the current request host is used.
+
 For a manual production start, use:
 
 ```bash

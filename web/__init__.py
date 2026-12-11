@@ -3,8 +3,9 @@
 import os
 import secrets
 from datetime import timedelta
+from urllib.parse import urlsplit
 
-from flask import Flask, redirect, request, render_template
+from flask import Flask, redirect, render_template, request, session
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from .storage import ResultStore
@@ -95,12 +96,50 @@ def create_app(config=None):
         app.config.update(config)
     if production:
         app.config["SESSION_COOKIE_SECURE"] = True
+    site_url = overrides.get("SITE_URL", os.environ.get("SITE_URL"))
+    if site_url:
+        parsed_site_url = urlsplit(site_url)
+        if (
+            parsed_site_url.scheme not in {"http", "https"}
+            or not parsed_site_url.netloc
+            or parsed_site_url.path not in {"", "/"}
+            or parsed_site_url.query
+            or parsed_site_url.fragment
+            or parsed_site_url.username
+            or parsed_site_url.password
+        ):
+            raise ValueError("SITE_URL must be an absolute HTTP(S) origin.")
+        site_url = f"{parsed_site_url.scheme}://{parsed_site_url.netloc}"
     if app.config["MAX_UPLOAD_BYTES"] <= 0:
         raise ValueError("MAX_UPLOAD_BYTES must be positive.")
     if app.config["UPLOAD_RATE_LIMIT"] <= 0:
         raise ValueError("UPLOAD_RATE_LIMIT must be positive.")
     if app.config["UPLOAD_RATE_WINDOW_SECONDS"] <= 0:
         raise ValueError("UPLOAD_RATE_WINDOW_SECONDS must be positive.")
+    app.config["SITE_URL"] = site_url
+
+    @app.context_processor
+    def inject_seo_base_url():
+        return {
+            "seo_base_url": (
+                app.config["SITE_URL"] or request.url_root.rstrip("/")
+            )
+        }
+
+    @app.after_request
+    def prevent_indexing_private_responses(response):
+        private_path = (
+            request.path.startswith("/results/")
+            or request.path == "/google0fec872a664c264d.html"
+            or response.status_code >= 400
+            or (
+                request.path == "/"
+                and bool(session.get("recent_result_ids"))
+            )
+        )
+        if private_path:
+            response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+        return response
 
     @app.before_request
     def require_https():
